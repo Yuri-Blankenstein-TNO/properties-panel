@@ -79,6 +79,8 @@ describe('LSP popup integration', function() {
 
       expect(popup.isOpen()).to.equal(true);
       expect(container.querySelector('.cm-editor')).to.exist;
+      expect(container.querySelector('[role="dialog"]').style.width).to.equal('700px');
+      expect(container.querySelector('[role="dialog"]').style.height).to.equal('250px');
       await waitFor(() => {
         const didOpen = connections[0].messages.find(message => message.method === 'textDocument/didOpen');
         expect(didOpen.params.textDocument.text).to.equal('context\nabc\nend');
@@ -102,6 +104,77 @@ describe('LSP popup integration', function() {
     view.unmount();
 
     expect(off.calledWith('lspPopup._open', openListener)).to.equal(true);
+  });
+
+
+  it('uses the available space beside the properties panel for the popup', function() {
+    const rootBounds = stub(document.documentElement, 'getBoundingClientRect')
+      .returns({ top: 0, left: 0, height: 900 });
+    const container = document.createElement('div');
+    container.className = 'bio-properties-panel-container';
+    document.body.appendChild(container);
+    const panelBounds = stub(container, 'getBoundingClientRect').returns({ left: 1000 });
+    const open = spy();
+
+    try {
+      const view = render(<LspPopupContext.Provider value={ { open, close: () => {}, source: null } }>
+        <LspEntry
+          element={ {} }
+          id="entry"
+          label="Expression"
+          debounce={ callback => callback }
+          lsp="required"
+          getValue={ () => 'abc' }
+          setValue={ () => {} }
+          languageId="test"
+          serverUri="ws://localhost:1234" />
+      </LspPopupContext.Provider>, { container });
+
+      fireEvent.click(view.container.querySelector('.bio-properties-panel-open-feel-popup'));
+
+      expect(open.firstCall.args[1].position).to.deep.equal({
+        top: 60,
+        left: 60,
+        width: 880,
+        height: 780
+      });
+    } finally {
+      cleanup();
+      panelBounds.restore();
+      rootBounds.restore();
+      container.remove();
+    }
+  });
+
+
+  it('applies the requested popup dimensions', async function() {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+
+    try {
+      render(<PropertiesPanel
+        element={ { id: 'test' } }
+        groups={ [] }
+        eventBus={ eventBus }
+        lspPopupContainer={ container } />);
+
+      await act(() => popup.open('entry', {
+        id: 'entry',
+        title: 'Expression',
+        value: 'abc',
+        position: { top: 60, left: 60, width: 880, height: 780 },
+        languageId: 'test',
+        serverUri: 'ws://localhost:1234',
+        onInput: () => {}
+      }));
+
+      const dialog = container.querySelector('[role="dialog"]');
+      expect(dialog.style.width).to.equal('880px');
+      expect(dialog.style.height).to.equal('780px');
+    } finally {
+      cleanup();
+      container.remove();
+    }
   });
 
 
