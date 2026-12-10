@@ -29,6 +29,7 @@ import {
   TooltipContext
 } from './context';
 
+import { LspPopupRoot } from './components/entries/LSP';
 import { useEvent, useStaticCallback } from './hooks';
 
 import { toDiagnostic, toErrorDiagnostic } from './components/util/diagnostics';
@@ -124,8 +125,8 @@ const DEFAULT_TOOLTIP = {};
  * @param {Function} [props.descriptionLoaded]
  * @param {TooltipConfig} [props.tooltipConfig]
  * @param {Function} [props.tooltipLoaded]
- * @param {HTMLElement} [props.feelPopupContainer]
- * @param {Function} [props.getFeelPopupLinks]
+ * @param {HTMLElement|string} [props.lspPopupContainer]
+ * @param {Function} [props.getLspPopupLinks]
  * @param {Object} [props.eventBus]
  */
 export default function PropertiesPanel(props) {
@@ -140,6 +141,8 @@ export default function PropertiesPanel(props) {
     descriptionLoaded,
     tooltipConfig,
     tooltipLoaded,
+    lspPopupContainer,
+    getLspPopupLinks,
     eventBus
   } = props;
 
@@ -265,30 +268,36 @@ export default function PropertiesPanel(props) {
             <TooltipContext.Provider value={ tooltipContext }>
               <LayoutContext.Provider value={ layoutContext }>
                 <EventContext.Provider value={ eventContext }>
-                  <div class="bio-properties-panel bio-theme-parent">
-                    { headerProvider ? (
-                      <Header
-                        element={ element }
-                        headerProvider={ headerProvider } />
-                    ) : null }
-                    <div class="bio-properties-panel-scroll-container">
-                      {
-                        groups.map(group => {
-                          const {
-                            component: Component = Group,
-                            id
-                          } = group;
+                  <LspPopupRoot
+                    element={ element }
+                    eventBus={ eventBus }
+                    popupContainer={ lspPopupContainer }
+                    getPopupLinks={ getLspPopupLinks }>
+                    <div class="bio-properties-panel bio-theme-parent">
+                      { headerProvider ? (
+                        <Header
+                          element={ element }
+                          headerProvider={ headerProvider } />
+                      ) : null }
+                      <div class="bio-properties-panel-scroll-container">
+                        {
+                          groups.map(group => {
+                            const {
+                              component: Component = Group,
+                              id
+                            } = group;
 
-                          return (
-                            <Component
-                              { ...group }
-                              key={ id }
-                              element={ element } />
-                          );
-                        })
-                      }
+                            return (
+                              <Component
+                                { ...group }
+                                key={ id }
+                                element={ element } />
+                            );
+                          })
+                        }
+                      </div>
                     </div>
-                  </div>
+                  </LspPopupRoot>
                 </EventContext.Provider>
               </LayoutContext.Provider>
             </TooltipContext.Provider>

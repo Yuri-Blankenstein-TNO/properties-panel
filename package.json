@@ -52,6 +52,7 @@
     "@codemirror/state": "^6.6.0",
     "@codemirror/view": "^6.44.2",
     "classnames": "^2.5.1",
+    "codemirror-languageserver": "./codemirror-languageserver",
     "focus-trap": "^8.2.6",
     "min-dash": "^5.1.0",
     "min-dom": "^5.3.0"
