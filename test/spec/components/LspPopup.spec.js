@@ -153,4 +153,23 @@ describe('LSP popup integration', function() {
     expect(view.container.querySelector('.bio-properties-panel-open-feel-popup')).to.not.exist;
   });
 
+
+  it('removes the LSP prefix from the value when the editor is disposed', function() {
+    const setValue = spy();
+    const view = render(<LspEntry
+      element={ {} }
+      id="entry"
+      label="Expression"
+      debounce={ callback => callback }
+      lsp="optional"
+      getValue={ () => '=abc' }
+      setValue={ setValue }
+      languageId="test"
+      serverUri="ws://localhost:1234" />);
+
+    view.unmount();
+
+    expect(setValue.calledWith('abc', null)).to.equal(true);
+  });
+
 });
