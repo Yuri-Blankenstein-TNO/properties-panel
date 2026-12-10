@@ -1,9 +1,11 @@
 import { expect } from 'chai';
 import { spy, stub } from 'sinon';
-import { act, cleanup, render, waitFor } from '@testing-library/preact';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/preact';
 import EventBus from 'diagram-js/lib/core/EventBus';
 
 import PropertiesPanel from 'src/PropertiesPanel';
+import LspEntry from 'src/components/entries/LSP/Lsp';
+import { LspPopupContext } from 'src/components/entries/LSP/context';
 import LspPopupModule from 'src/features/lsp-popup/LspPopupModule';
 
 describe('LSP popup integration', function() {
@@ -100,6 +102,55 @@ describe('LSP popup integration', function() {
     view.unmount();
 
     expect(off.calledWith('lspPopup._open', openListener)).to.equal(true);
+  });
+
+
+  it('reports connection errors without opening an extra connection', async function() {
+    const view = render(<LspEntry
+      element={ {} }
+      id="entry"
+      label="Expression"
+      debounce={ callback => callback }
+      lsp="required"
+      getValue={ () => 'abc' }
+      setValue={ () => {} }
+      languageId="test"
+      serverUri="ws://localhost:1234" />);
+
+    expect(connections).to.have.length(1);
+    await act(() => connections[0].dispatchEvent(new Event('error')));
+
+    expect(view.container.querySelector('.bio-properties-panel-error').textContent)
+      .to.equal("WebSocket connection to 'ws://localhost:1234' failed.");
+  });
+
+
+  it('does not toggle the editor while disabled or the popup is open', function() {
+    const setValue = spy();
+    const props = {
+      element: {},
+      id: 'entry',
+      label: 'Expression',
+      debounce: callback => callback,
+      lsp: 'optional',
+      getValue: () => 'abc',
+      setValue,
+      languageId: 'test',
+      serverUri: 'ws://localhost:1234'
+    };
+
+    const view = render(<LspEntry { ...props } disabled />);
+    fireEvent.click(view.container.querySelector('.bio-properties-panel-feel-icon'));
+    expect(setValue.called).to.equal(false);
+
+    view.rerender(<LspPopupContext.Provider value={ { source: 'entry', close: () => {} } }>
+      <LspEntry { ...props } getValue={ () => '=abc' } />
+    </LspPopupContext.Provider>);
+    fireEvent.click(view.container.querySelector('.bio-properties-panel-feel-icon'));
+
+    expect(setValue.called).to.equal(false);
+    expect(view.container.querySelector('.cm-editor')).to.exist;
+    expect(view.container.querySelector('.bio-properties-panel-open-feel-popup')).to.not.exist;
   });
 
 });

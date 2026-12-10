@@ -5,6 +5,7 @@ import { autocompletion, closeBrackets } from '@codemirror/autocomplete';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { bracketMatching, indentOnInput } from '@codemirror/language';
 import { setDiagnosticsEffect } from '@codemirror/lint';
+import { isFunction } from 'min-dash';
 
 import theme from './theme';
 
@@ -44,6 +45,7 @@ export default class LspEditor {
     onChange = () => { },
     onKeyDown = () => { },
     onLint = () => {},
+    onConnectionError,
     placeholder = '',
     readOnly = false,
     value = '',
@@ -96,8 +98,16 @@ export default class LspEditor {
       }
     }) : [];
 
+    const transport = new WebSocketTransport(serverUri);
+
+    if (isFunction(onConnectionError)) {
+      transport.connection.addEventListener('error', (event) => {
+        onConnectionError(event.message || `WebSocket connection to '${serverUri}' failed.`);
+      });
+    }
+
     this._client = new LanguageServerClient({
-      transport: new WebSocketTransport(serverUri),
+      transport,
       rootUri
     });
 
