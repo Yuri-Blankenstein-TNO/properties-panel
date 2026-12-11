@@ -40,6 +40,7 @@ function LspTextfieldComponent(props) {
     element,
     label,
     onInput,
+    onBlur,
     onError,
     placeholder,
     lsp,
@@ -57,7 +58,7 @@ function LspTextfieldComponent(props) {
     tooltip
   } = props;
 
-  const [ localValue, _setLocalValue ] = useState(value);
+  const [ localValue, setLocalValue ] = useState(value);
 
   const editorRef = useShowEntryEvent(id);
   const containerRef = useRef();
@@ -89,15 +90,9 @@ function LspTextfieldComponent(props) {
     });
   }, [ onInput, debounce ]);
 
-  const setLocalValue = newValue => {
-    _setLocalValue(newValue);
-
-    if (typeof newValue === 'undefined' || newValue === '' || newValue === '=') {
-      handleInputCallback(undefined);
-    } else {
-      handleInputCallback(newValue);
-    }
-
+  const handleInput = newValue => {
+    const newModelValue = (newValue === '' || newValue === '=') ? undefined : newValue;
+    handleInputCallback(newModelValue);
   };
 
   const handleLspToggle = useStaticCallback(() => {
@@ -107,8 +102,10 @@ function LspTextfieldComponent(props) {
 
     if (!lspActive) {
       setLocalValue('=' + localValue);
+      handleInput('=' + localValue);
     } else {
       setLocalValue(lspOnlyValue);
+      handleInput(lspOnlyValue);
     }
   });
 
@@ -122,11 +119,25 @@ function LspTextfieldComponent(props) {
     }
 
     setLocalValue(newValue);
+    handleInput(newValue);
 
     if (!lspActive && isString(newValue) && newValue.startsWith('=')) {
 
       // focus is behind `=` sign that will be removed
       setFocus(-1);
+    }
+  };
+
+  const handleOnBlur = (event) => {
+    const value = event.target.value;
+
+    if (value.trim() !== value) {
+      setLocalValue(value.trim());
+      handleInput(value.trim());
+    }
+
+    if (onBlur) {
+      onBlur(event);
     }
   };
 
@@ -148,6 +159,7 @@ function LspTextfieldComponent(props) {
   const handleDispose = useStaticCallback(() => {
     if (lspActive) {
       setLocalValue(lspOnlyValue);
+      handleInput(lspOnlyValue);
     }
   });
 
@@ -277,6 +289,7 @@ function LspTextfieldComponent(props) {
             { ...props }
             popupOpen={ popuOpen }
             onInput={ handleLocalInput }
+            onBlur={ handleOnBlur }
             contentAttributes={ { 'id': prefixId(id), 'aria-label': label } }
             value={ localValue }
             ref={ editorRef }
@@ -458,6 +471,7 @@ export default function LspEntry(props) {
   }, [ value, validate ]);
 
   const onInput = useStaticCallback((newValue) => {
+    const value = getValue(element);
     let newValidationError = null;
 
     if (isFunction(validate)) {
