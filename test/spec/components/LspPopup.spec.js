@@ -1,6 +1,8 @@
 import { expect } from 'chai';
 import { spy, stub } from 'sinon';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/preact';
+import { acceptCompletion, currentCompletions, startCompletion } from '@codemirror/autocomplete';
+import { EditorView } from '@codemirror/view';
 import EventBus from 'diagram-js/lib/core/EventBus';
 
 import PropertiesPanel from 'src/PropertiesPanel';
@@ -27,7 +29,24 @@ describe('LSP popup integration', function() {
             data: JSON.stringify({
               jsonrpc: '2.0',
               id: message.id,
-              result: { capabilities: {} }
+              result: { capabilities: { completionProvider: {} } }
+            })
+          })));
+        } else if (message.method === 'textDocument/completion') {
+          queueMicrotask(() => this.dispatchEvent(new MessageEvent('message', {
+            data: JSON.stringify({
+              jsonrpc: '2.0',
+              id: message.id,
+              result: [ this.completionItem || {
+                label: 'completion',
+                textEdit: {
+                  range: {
+                    start: { line: 0, character: 0 },
+                    end: { line: 0, character: 3 }
+                  },
+                  newText: 'completion'
+                }
+              } ]
             })
           })));
         }
@@ -243,6 +262,160 @@ describe('LSP popup integration', function() {
     view.unmount();
 
     expect(setValue.calledWith('abc', null)).to.equal(true);
+  });
+
+
+  it('updates an externally changed value without writing it back', function() {
+    const setValue = spy();
+    const element = {};
+    const props = {
+      element,
+      id: 'entry',
+      label: 'Expression',
+      debounce: callback => callback,
+      lsp: 'optional',
+      setValue,
+      languageId: 'test',
+      serverUri: 'ws://localhost:1234'
+    };
+    const view = render(<LspEntry { ...props } getValue={ () => 'before' } />);
+
+    view.rerender(<LspEntry { ...props } getValue={ () => 'after' } />);
+
+    expect(view.container.querySelector('input').value).to.equal('after');
+    expect(setValue.called).to.equal(false);
+  });
+
+
+  it('trims a plain value on blur', async function() {
+    const setValue = spy();
+    const view = render(<LspEntry
+      element={ {} }
+      id="entry"
+      label="Expression"
+      debounce={ callback => callback }
+      lsp="optional"
+      getValue={ () => '  abc  ' }
+      setValue={ setValue }
+      languageId="test"
+      serverUri="ws://localhost:1234" />);
+
+    const input = view.container.querySelector('input');
+    await act(() => {
+      input.focus();
+      input.blur();
+    });
+
+    expect(setValue.calledWith('abc', null)).to.equal(true);
+    expect(view.container.querySelector('input').value).to.equal('abc');
+  });
+
+
+  it('places the cursor after accepted language-server completion', async function() {
+    const view = render(<LspEntry
+      element={ {} }
+      id="entry"
+      label="Expression"
+      debounce={ callback => callback }
+      lsp="required"
+      getValue={ () => 'foo' }
+      setValue={ () => {} }
+      languageId="test"
+      serverUri="ws://localhost:1234" />);
+
+    const editor = EditorView.findFromDOM(view.container.querySelector('.cm-editor'));
+    await waitFor(() => {
+      expect(connections[0].messages.some(message => message.method === 'textDocument/didOpen')).to.equal(true);
+    });
+
+    editor.dispatch({ selection: { anchor: 3 } });
+    startCompletion(editor);
+    await waitFor(() => expect(currentCompletions(editor.state)).to.have.length(1));
+    await waitFor(() => expect(acceptCompletion(editor)).to.equal(true));
+
+    expect(editor.state.doc.toString()).to.equal('completion');
+    expect(editor.state.selection.main.head).to.equal('completion'.length);
+  });
+
+
+  it('places the cursor after a completion that replaces the rest of a word', async function() {
+    const view = render(<LspEntry
+      element={ {} }
+      id="entry"
+      label="Expression"
+      debounce={ callback => callback }
+      lsp="required"
+      getValue={ () => 'foooo' }
+      setValue={ () => {} }
+      languageId="test"
+      serverUri="ws://localhost:1234" />);
+
+    const editor = EditorView.findFromDOM(view.container.querySelector('.cm-editor'));
+    connections[0].completionItem = {
+      label: 'completion',
+      textEdit: {
+        range: {
+          start: { line: 0, character: 0 },
+          end: { line: 0, character: 5 }
+        },
+        newText: 'completion'
+      }
+    };
+    await waitFor(() => {
+      expect(connections[0].messages.some(message => message.method === 'textDocument/didOpen')).to.equal(true);
+    });
+
+    editor.dispatch({ selection: { anchor: 3 } });
+    startCompletion(editor);
+    await waitFor(() => expect(currentCompletions(editor.state)).to.have.length(1));
+    await waitFor(() => expect(acceptCompletion(editor)).to.equal(true));
+
+    expect(editor.state.doc.toString()).to.equal('completion');
+    expect(editor.state.selection.main.head).to.equal('completion'.length);
+  });
+
+
+  it('accounts for additional edits before the completed word', async function() {
+    const view = render(<LspEntry
+      element={ {} }
+      id="entry"
+      label="Expression"
+      debounce={ callback => callback }
+      lsp="required"
+      getValue={ () => 'abc xyz end' }
+      setValue={ () => {} }
+      languageId="test"
+      serverUri="ws://localhost:1234" />);
+
+    const editor = EditorView.findFromDOM(view.container.querySelector('.cm-editor'));
+    connections[0].completionItem = {
+      label: 'completion',
+      textEdit: {
+        range: {
+          start: { line: 0, character: 4 },
+          end: { line: 0, character: 7 }
+        },
+        newText: 'completion'
+      },
+      additionalTextEdits: [ {
+        range: {
+          start: { line: 0, character: 0 },
+          end: { line: 0, character: 0 }
+        },
+        newText: 'x '
+      } ]
+    };
+    await waitFor(() => {
+      expect(connections[0].messages.some(message => message.method === 'textDocument/didOpen')).to.equal(true);
+    });
+
+    editor.dispatch({ selection: { anchor: 6 } });
+    startCompletion(editor);
+    await waitFor(() => expect(currentCompletions(editor.state)).to.have.length(1));
+    await waitFor(() => expect(acceptCompletion(editor)).to.equal(true));
+
+    expect(editor.state.doc.toString()).to.equal('x abc completion end');
+    expect(editor.state.selection.main.head).to.equal('x abc completion'.length);
   });
 
 });
