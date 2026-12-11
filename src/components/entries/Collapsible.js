@@ -28,12 +28,18 @@ export default function CollapsibleEntry(props) {
     label,
     open: shouldOpen,
     remove,
-    translate = translateFallback
+    translate = translateFallback,
+    link
   } = props;
 
   const [ open, setOpen ] = useState(shouldOpen);
 
   const toggleOpen = () => setOpen(!open);
+
+  const handleLinkClick = event => {
+    event.preventDefault();
+    link(event);
+  };
 
   const { onShow } = useContext(PropertiesPanelContext);
 
@@ -60,23 +66,28 @@ export default function CollapsibleEntry(props) {
         'bio-properties-panel-collapsible-entry',
         open ? 'open' : ''
       ) }>
-      <div class="bio-properties-panel-collapsible-entry-header" onClick={ hasEntries ? toggleOpen : null }>
+      <div class="bio-properties-panel-collapsible-entry-header" onClick={ link || !hasEntries ? null : toggleOpen }>
         <div
           class={ classnames(
             'bio-properties-panel-collapsible-entry-header-title',
             !label && 'empty'
           ) }>
-          { label || placeholderLabel }
+          { link ? (
+            <a href={ isFunction(link) ? '#' : link } onClick={ isFunction(link) ? handleLinkClick : undefined }>
+              { label || placeholderLabel }
+            </a>
+          ) : label || placeholderLabel }
         </div>
-        { hasEntries && (
+        { hasEntries ? (
           <button
             type="button"
             title={ translate('Toggle list item') }
             class="bio-properties-panel-arrow  bio-properties-panel-collapsible-entry-arrow"
+            onClick={ link ? toggleOpen : null }
           >
             <ArrowIcon class={ open ? 'bio-properties-panel-arrow-down' : 'bio-properties-panel-arrow-right' } />
           </button>
-        ) }
+        ) : <div class="bio-properties-panel-collapsible-entry-dash"></div> }
         {
           remove
             ?

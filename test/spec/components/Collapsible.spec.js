@@ -142,6 +142,45 @@ describe('<Collapsible>', function() {
 
     // then
     expect(toggleButton).to.not.exist;
+    expect(domQuery('.bio-properties-panel-collapsible-entry-dash', container)).to.exist;
+  });
+
+
+  it('should render a navigable label', function() {
+    const { container } = createCollapsible({
+      container: parentContainer,
+      label: 'Details',
+      link: '/details'
+    });
+
+    const anchor = domQuery('.bio-properties-panel-collapsible-entry-header-title a', container);
+
+    expect(anchor.textContent).to.equal('Details');
+    expect(anchor.getAttribute('href')).to.equal('/details');
+  });
+
+
+  it('should invoke a link callback without toggling, while the arrow toggles', async function() {
+    const link = sinonSpy();
+    const { container } = createCollapsible({
+      container: parentContainer,
+      label: 'Details',
+      link,
+      entries: [ { id: 'entry-1', component: TestEntry } ]
+    });
+
+    const anchor = domQuery('.bio-properties-panel-collapsible-entry-header-title a', container);
+    const entries = domQuery('.bio-properties-panel-collapsible-entry-entries', container);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+    await act(() => anchor.dispatchEvent(click));
+
+    expect(link.calledOnce).to.be.true;
+    expect(click.defaultPrevented).to.be.true;
+    expect(domClasses(entries).has('open')).to.be.false;
+
+    await act(() => domQuery('.bio-properties-panel-collapsible-entry-arrow', container).click());
+    expect(domClasses(entries).has('open')).to.be.true;
   });
 
 
@@ -310,7 +349,8 @@ function createCollapsible(options = {}) {
     entries = [],
     remove,
     container,
-    translate
+    translate,
+    link
   } = options;
 
   return render(
@@ -320,7 +360,8 @@ function createCollapsible(options = {}) {
       label={ label }
       remove={ remove }
       entries={ entries }
-      translate={ translate } />,
+      translate={ translate }
+      link={ link } />,
     {
       container
     }
