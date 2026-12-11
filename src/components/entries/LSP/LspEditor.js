@@ -165,6 +165,7 @@ const CodeEditor = forwardRef((props, ref) => {
 
   return <div class={ classNames(
     'bio-properties-panel-feel-editor-container',
+    'bio-properties-panel-lsp-editor-container',
     disabled ? 'disabled' : null,
     popupOpen ? 'popupOpen' : null)
   }>

@@ -1402,7 +1402,8 @@ textarea.bio-properties-panel-input.auto-resize {
   min-height: var(--input-height);
 }
 
-/* reserve space on the first line for the open pop-up button, only while the input is focused or hovered */
+/* Keep LSP text stable when the open pop-up button appears. */
+.bio-properties-panel-feel-container .bio-properties-panel-lsp-editor-container .cm-line:first-child::before,
 .bio-properties-panel-feel-container .bio-properties-panel-feel-editor-container:is(:hover, :focus-within) .cm-line:first-child::before,
 .bio-properties-panel-feelers-input .bio-properties-panel-feelers-editor-container:is(:hover, :focus-within) .cm-line:first-child::before,
 .bio-properties-panel-feel-container .bio-properties-panel-feelers-editor-container:is(:hover, :focus-within) .cm-line:first-child::before {
