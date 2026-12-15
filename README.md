@@ -11,6 +11,21 @@ Library for creating bpmn-io properties panels.
 
 ## Build and Run
 
+This repository contains git submodules, that require to be initialized before building the project.
+To initialize these submodules, please execute
+
+```sh
+git submodule update --init --recursive
+```
+
+Prepare the submodules by installing all their dependencies:
+
+```sh
+cd codemirror-languageserver
+npm install
+cd ..
+```
+
 Prepare the project by installing all dependencies:
 
 ```sh
